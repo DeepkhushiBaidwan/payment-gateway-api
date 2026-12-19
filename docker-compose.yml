@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: gateway
+      POSTGRES_DB: gateway
+    ports: ["5433:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    command: sh -c "node dist/migrate.js && node dist/server.js"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://gateway:gateway@db:5432/gateway
+    ports: ["${API_PORT:-8080}:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  worker:
+    build: .
+    command: node dist/worker.js
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://gateway:gateway@db:5432/gateway
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  pgdata:
