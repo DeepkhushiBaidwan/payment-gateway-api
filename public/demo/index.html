@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payment Gateway · Demo console</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #14171f; --muted: #5d6573; --line: #e3e6eb;
+    --accent: #2b5cff; --accent-ink: #fff; --ok: #12805c; --ok-bg: #e5f5ee; --warn: #9a5b00; --warn-bg: #fdf1dc;
+    --bad: #b42318; --bad-bg: #fde8e6; --info: #2b5cff; --info-bg: #e8eeff; --neutral-bg: #eef0f3;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header form { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  header input { width: 330px; font-family: var(--mono); font-size: 12px; }
+  .conn { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #c2c7d0; }
+  .dot.on { background: var(--ok); }
+  main { display: grid; grid-template-columns: 320px minmax(0, 1fr) 380px; gap: 16px; padding: 16px 24px 32px; align-items: start; }
+  @media (max-width: 1250px) { main { grid-template-columns: 320px minmax(0, 1fr); } .col-right { grid-column: 1 / -1; } }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } header form { margin-left: 0; width: 100%; } header input { flex: 1; width: auto; } }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  section > h2, .sh { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; color: var(--ink); }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .row { display: flex; gap: 8px; } .row > * { flex: 1; min-width: 0; }
+  button { font: inherit; font-weight: 550; border-radius: 8px; padding: 8px 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
+  button:hover:not(:disabled) { border-color: #c4c9d2; background: #fafbfc; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.primary:hover:not(:disabled) { background: #1f4be0; }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.block { width: 100%; margin-top: 14px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg label { flex: 1; margin: 0; text-align: center; padding: 7px 0; cursor: pointer; color: var(--ink); font-size: 13px; }
+  .seg input { display: none; }
+  .seg label:has(input:checked) { background: var(--info-bg); color: var(--accent); font-weight: 600; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  code, .mono { font-family: var(--mono); font-size: 12px; }
+  .badge { display: inline-block; white-space: nowrap; font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .03em; background: var(--neutral-bg); color: var(--muted); }
+  .b-captured, .b-refunded { background: var(--ok-bg); color: var(--ok); }
+  .b-authorized, .b-pending { background: var(--info-bg); color: var(--info); }
+  .b-partially_refunded, .b-voided { background: var(--warn-bg); color: var(--warn); }
+  .b-declined, .b-failed { background: var(--bad-bg); color: var(--bad); }
+  .list { display: flex; flex-direction: column; margin: 0 -8px; max-height: 420px; overflow: auto; }
+  .list button { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left; border: 0; border-radius: 8px; padding: 8px; font-weight: 400; }
+  .list button.sel { background: var(--info-bg); }
+  .list .amt { font-weight: 600; }
+  .list .id { color: var(--muted); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+  .empty { color: var(--muted); text-align: center; padding: 28px 8px; }
+  .hero { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .hero .big { font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+  .hero .id { margin-left: auto; color: var(--muted); }
+  .meter { margin: 16px 0 4px; }
+  .meter .track { height: 10px; border-radius: 999px; background: var(--neutral-bg); position: relative; overflow: hidden; }
+  .meter .fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; }
+  .meter .cap { background: var(--ok); } .meter .ref { background: var(--warn); }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .flow { display: grid; grid-template-columns: repeat(9, auto); align-items: center; gap: 6px 4px; margin-top: 18px; overflow-x: auto; padding-bottom: 4px; }
+  .node { padding: 5px 9px; border-radius: 8px; border: 1px dashed #cfd4dc; color: #9aa1ad; font-size: 12px; text-align: center; white-space: nowrap; }
+  .node.seen { border-style: solid; border-color: #b9c3d6; color: var(--ink); background: #fff; }
+  .node.now { border: 2px solid var(--accent); color: var(--accent); font-weight: 650; background: var(--info-bg); }
+  .arr { color: #b6bcc6; text-align: center; font-size: 12px; }
+  .actions { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, 1.4fr); gap: 10px; margin-top: 18px; }
+  @media (max-width: 1000px) { .actions { grid-template-columns: 1fr; } }
+  .action { display: flex; gap: 6px; } .action input { min-width: 0; } .action button { flex: 1; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 8px; }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; }
+  @media (max-width: 1000px) { .two { grid-template-columns: 1fr; } }
+  .tl { list-style: none; margin: 0; padding: 0; }
+  .tl li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; align-items: center; }
+  .tl li:last-child { border-bottom: 0; }
+  .tl time { color: var(--muted); font-family: var(--mono); font-size: 11px; margin-left: auto; }
+  .proof { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .proof > div { flex-basis: 100%; }
+  .proof > div:empty { display: none; }
+  .proof h3 { margin: 0; font-size: 13px; }
+  .proof p { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+  .result { font-size: 12px; padding: 8px 10px; border-radius: 8px; background: var(--neutral-bg); }
+  .result.pass { background: var(--ok-bg); color: #0b5c41; }
+  .result.fail { background: var(--bad-bg); color: var(--bad); }
+  .result ul { margin: 4px 0 0; padding-left: 18px; }
+  .log { display: flex; flex-direction: column; gap: 6px; max-height: 520px; overflow: auto; }
+  .log details { border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }
+  .log summary { padding: 6px 10px; cursor: pointer; display: flex; gap: 8px; align-items: center; list-style: none; }
+  .log summary::-webkit-details-marker { display: none; }
+  .log .m { font-family: var(--mono); font-weight: 700; width: 36px; }
+  .log .p { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .log .s { font-family: var(--mono); font-weight: 700; }
+  .s2 { color: var(--ok); } .s4 { color: var(--warn); } .s5 { color: var(--bad); }
+  .log .ms { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .log pre { margin: 0; padding: 8px 10px; background: #fafbfc; border-top: 1px solid var(--line); overflow: auto; max-height: 260px; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+  .tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--info-bg); color: var(--info); }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+  .toast.show { opacity: 1; }
+  .toast.err { background: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Payment Gateway</h1>
+  <form id="connect">
+    <span class="conn"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></span>
+    <input id="apiKey" type="password" placeholder="API key" autocomplete="off" spellcheck="false" aria-label="API key">
+    <button class="primary" type="submit">Connect</button>
+  </form>
+</header>
+
+<main>
+  <div class="col">
+    <section>
+      <h2>New payment</h2>
+      <form id="payForm">
+        <label for="card">Card</label>
+        <select id="card">
+          <option value="4242424242424242">Visa 4242 · approved</option>
+          <option value="5555555555554444">Mastercard 4444 · approved</option>
+          <option value="4000000000000002">Visa 0002 · declined</option>
+          <option value="4000000000009995">Visa 9995 · insufficient funds</option>
+          <option value="4000000000000119">Visa 0119 · timeout</option>
+        </select>
+        <div class="row">
+          <div><label for="amount">Amount</label><input id="amount" type="number" min="0.01" step="0.01" value="100.00" required></div>
+          <div><label for="currency">Currency</label><select id="currency"><option>CAD</option><option>USD</option><option>EUR</option></select></div>
+        </div>
+        <label>Mode</label>
+        <div class="seg">
+          <label><input type="radio" name="mode" value="auth" checked>Authorize</label>
+          <label><input type="radio" name="mode" value="charge">Charge</label>
+        </div>
+        <button class="primary block" type="submit" id="payBtn">Pay</button>
+      </form>
+    </section>
+
+    <section>
+      <h2 style="display:flex;justify-content:space-between;align-items:center">Payments <button id="refreshList" type="button" style="padding:3px 10px;font-size:12px">Refresh</button></h2>
+      <div class="list" id="list"><div class="empty">Not connected</div></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section id="detail"><div class="empty">No payment selected</div></section>
+  </div>
+
+  <div class="col col-right">
+    <section>
+      <h2>Try to break it</h2>
+      <div class="proof">
+        <h3>Duplicate request</h3>
+        <button id="pIdem">Run</button>
+        <div id="rIdem"></div>
+      </div>
+      <div class="proof">
+        <h3>10 parallel $30 refunds on $100</h3>
+        <button id="pRefund">Run</button>
+        <div id="rRefund"></div>
+      </div>
+      <div class="proof">
+        <h3>5 parallel captures</h3>
+        <button id="pCapture">Run</button>
+        <div id="rCapture"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2 style="display:flex;justify-content:space-between;align-items:center">Requests <button id="clearLog" type="button" style="padding:3px 10px;font-size:12px">Clear</button></h2>
+      <div class="log" id="log"><div class="empty">No requests yet</div></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const state = { key: localStorage.getItem('demo.apiKey') || '', payments: [], selected: null };
+
+/* ---------- helpers ---------- */
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+const money = (cents, cur = 'CAD') => new Intl.NumberFormat(undefined, { style: 'currency', currency: cur }).format(cents / 100);
+const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const label = (s) => s.replace('_', ' ');
+const badge = (s) => h('span', { class: `badge b-${s}` }, label(s));
+const uuid = () => crypto.randomUUID();
+let toastTimer;
+function toast(msg, err = false) {
+  const t = $('toast'); t.textContent = msg; t.className = `toast show${err ? ' err' : ''}`;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.className = 'toast'), 3200);
+}
+
+/* ---------- API client + request log ---------- */
+// Card numbers are masked before they reach the on-screen log.
+const mask = (body) => body && body.card ? { card: { ...body.card, number: '•••• ' + String(body.card.number).slice(-4), cvc: '•••' } } : body;
+
+async function api(method, path, body, idemKey) {
+  const headers = { Authorization: `Bearer ${state.key}` };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (method === 'POST') headers['Idempotency-Key'] = idemKey || uuid();
+  const t0 = performance.now();
+  let status = 0, data = null, replayed = false;
+  try {
+    const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    status = res.status; replayed = res.headers.get('idempotent-replayed') === 'true';
+    data = await res.json().catch(() => null);
+  } catch (e) {
+    data = { error: { code: 'network_error', message: e.message } };
+  }
+  logRequest({ method, path, status, ms: Math.round(performance.now() - t0), idemKey: headers['Idempotency-Key'], replayed, req: mask(body), res: data });
+  return { status, data, replayed, ok: status >= 200 && status < 300 };
+}
+
+function logRequest(r) {
+  const log = $('log');
+  if (log.querySelector('.empty')) log.textContent = '';
+  const parts = [];
+  if (r.idemKey) parts.push(`Idempotency-Key: ${r.idemKey}`);
+  if (r.req !== undefined) parts.push(`Request:\n${JSON.stringify(r.req, null, 2)}`);
+  parts.push(`Response:\n${JSON.stringify(r.res, null, 2)}`);
+  log.prepend(h('details', {},
+    h('summary', {},
+      h('span', { class: 'm' }, r.method),
+      h('span', { class: 'p', title: r.path }, r.path),
+      r.replayed && h('span', { class: 'tag' }, 'REPLAYED'),
+      h('span', { class: `s s${String(r.status)[0]}` }, r.status || 'ERR'),
+      h('span', { class: 'ms' }, `${r.ms}ms`)),
+    h('pre', {}, parts.join('\n\n'))));
+  while (log.children.length > 80) log.lastChild.remove();
+}
+
+/* ---------- connect + list ---------- */
+async function connect() {
+  if (!state.key) return setConn(false);
+  const r = await api('GET', '/v1/payments?limit=25');
+  setConn(r.ok);
+  if (!r.ok) { toast(r.data?.error?.message || 'Could not connect', true); return; }
+  localStorage.setItem('demo.apiKey', state.key);
+  state.payments = r.data.data;
+  renderList();
+}
+function setConn(on) {
+  $('connDot').className = `dot${on ? ' on' : ''}`;
+  $('connText').textContent = on ? 'Connected' : 'Not connected';
+}
+async function refreshList() {
+  const r = await api('GET', '/v1/payments?limit=25');
+  if (r.ok) { state.payments = r.data.data; renderList(); }
+}
+function renderList() {
+  const list = $('list'); list.textContent = '';
+  if (!state.payments.length) { list.append(h('div', { class: 'empty' }, 'No payments yet')); return; }
+  for (const p of state.payments) {
+    list.append(h('button', { class: p.id === state.selected?.id ? 'sel' : '', onclick: () => select(p.id) },
+      h('span', { class: 'amt' }, money(p.amount, p.currency)), badge(p.status),
+      h('span', { class: 'id' }, p.description || p.id), h('span', { class: 'id' }, time(p.created_at))));
+  }
+}
+
+/* ---------- create payment ---------- */
+async function tokenize(number) {
+  const r = await api('POST', '/v1/tokens', { card: { number, exp_month: 12, exp_year: new Date().getFullYear() + 3, cvc: '123' } });
+  if (!r.ok) throw new Error(r.data?.error?.message || 'Tokenization failed');
+  return r.data.id;
+}
+async function createPayment({ number, amount, currency = 'CAD', capture, description }, idemKey) {
+  const token = await tokenize(number);
+  return api('POST', '/v1/payments', { token, amount, currency, capture, ...(description && { description }) }, idemKey);
+}
+
+$('payForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!requireKey()) return;
+  const btn = $('payBtn'); btn.disabled = true;
+  try {
+    const r = await createPayment({
+      number: $('card').value,
+      amount: Math.round(parseFloat($('amount').value) * 100),
+      currency: $('currency').value,
+      capture: document.querySelector('input[name=mode]:checked').value === 'charge',
+    });
+    if (!r.ok) throw new Error(r.data?.error?.message || 'Payment failed');
+    toast(`Payment ${label(r.data.status)}`, ['declined', 'failed'].includes(r.data.status));
+    await refreshList();
+    await select(r.data.id);
+  } catch (err) { toast(err.message, true); }
+  finally { btn.disabled = false; }
+});
+
+/* ---------- payment detail ---------- */
+async function select(id) {
+  const [p, t] = await Promise.all([api('GET', `/v1/payments/${id}`), api('GET', `/v1/payments/${id}/timeline`)]);
+  if (!p.ok) return toast('Could not load payment', true);
+  state.selected = p.data;
+  renderDetail(p.data, t.ok ? t.data : { events: [], ledger: [] });
+  renderList();
+}
+
+function renderFlow(current, events) {
+  const seen = new Set(events.map((e) => e.to_status));
+  const node = (s) => h('div', { class: `node${seen.has(s) ? ' seen' : ''}${s === current ? ' now' : ''}` }, label(s));
+  const arr = (t = '→') => h('div', { class: 'arr' }, t);
+  const blank = () => h('div');
+  // Row 1: main path. Below it, the terminal branches: declined/failed under pending, voided under authorized.
+  return h('div', { class: 'flow', 'aria-label': `Lifecycle, current state ${label(current)}` },
+    node('pending'), arr(), node('authorized'), arr(), node('captured'), arr(), node('partially_refunded'), arr(), node('refunded'),
+    node('declined'), blank(), node('voided'), blank(), blank(), blank(), blank(), blank(), blank(),
+    node('failed'), blank(), blank(), blank(), blank(), blank(), blank(), blank(), blank());
+}
+
+function renderDetail(p, { events, ledger }) {
+  const d = $('detail'); d.textContent = '';
+  const cur = p.currency;
+  const refundable = p.amount_captured - p.amount_refunded;
+  const capPct = (p.amount_captured / p.amount) * 100;
+  const refPct = (p.amount_refunded / p.amount) * 100;
+
+  const capIn = h('input', { type: 'number', min: '0.01', step: '0.01', value: (p.amount / 100).toFixed(2), 'aria-label': 'Capture amount' });
+  const refIn = h('input', { type: 'number', min: '0.01', step: '0.01', value: (refundable / 100).toFixed(2), 'aria-label': 'Refund amount' });
+  const canCapture = p.status === 'authorized';
+  const canRefund = ['captured', 'partially_refunded'].includes(p.status);
+
+  const act = async (btn, fn) => {
+    btn.disabled = true;
+    const r = await fn();
+    if (!r.ok) toast(r.data?.error?.message || 'Request failed', true);
+    else toast('Done');
+    await refreshList(); await select(p.id);
+  };
+
+  d.append(
+    h('div', { class: 'hero' },
+      h('span', { class: 'big' }, money(p.amount, cur)), badge(p.status),
+      p.decline_code && h('span', { class: 'mono', style: 'color:var(--bad)' }, p.decline_code),
+      h('span', { class: 'id mono', title: 'Payment id' }, p.id)),
+    h('div', { class: 'meter' },
+      h('div', { class: 'track' },
+        h('div', { class: 'fill cap', style: `width:${capPct}%` }),
+        h('div', { class: 'fill ref', style: `width:${refPct}%` })),
+      h('div', { class: 'legend' },
+        h('span', {}, h('i', { style: 'background:var(--neutral-bg);border:1px solid var(--line)' }), `Authorized ${money(p.amount, cur)}`),
+        h('span', {}, h('i', { style: 'background:var(--ok)' }), `Captured ${money(p.amount_captured, cur)}`),
+        h('span', {}, h('i', { style: 'background:var(--warn)' }), `Refunded ${money(p.amount_refunded, cur)}`))),
+    renderFlow(p.status, events),
+    h('div', { class: 'actions' },
+      h('div', { class: 'action' },
+        capIn,
+        h('button', { class: 'primary', disabled: !canCapture, onclick: (e) => act(e.target, () => api('POST', `/v1/payments/${p.id}/capture`, { amount: Math.round(capIn.value * 100) })) }, 'Capture')),
+      h('div', { class: 'action' },
+        h('button', { class: 'danger', disabled: !canCapture, onclick: (e) => act(e.target, () => api('POST', `/v1/payments/${p.id}/void`, {})) }, 'Void')),
+      h('div', { class: 'action' },
+        refIn,
+        h('button', { disabled: !canRefund, onclick: (e) => act(e.target, () => api('POST', `/v1/payments/${p.id}/refunds`, { amount: Math.round(refIn.value * 100) })) }, 'Refund'))),
+    h('div', { class: 'two', style: 'margin-top:24px' },
+      h('div', {},
+        h('h2', { class: 'sh' }, 'Audit trail'),
+        h('ul', { class: 'tl' }, events.map((e) => h('li', {},
+          badge(e.to_status),
+          e.amount != null && h('span', {}, money(e.amount, cur)),
+          h('time', {}, time(e.created_at)))))),
+      h('div', {},
+        h('h2', { class: 'sh' }, 'Ledger'),
+        ledger.length
+          ? h('table', {},
+              h('thead', {}, h('tr', {}, h('th', {}, 'Account'), h('th', { class: 'num' }, 'Debit'), h('th', { class: 'num' }, 'Credit'))),
+              h('tbody', {}, ledger.map((l) => h('tr', { title: l.journal_id },
+                h('td', { class: 'mono' }, l.account.replace(/^merchant_payable:.*/, 'merchant_payable')),
+                h('td', { class: 'num' }, l.direction === 'debit' ? money(l.amount, l.currency) : ''),
+                h('td', { class: 'num' }, l.direction === 'credit' ? money(l.amount, l.currency) : '')))),
+              h('tfoot', {}, h('tr', {},
+                h('th', {}, 'Total'),
+                h('th', { class: 'num' }, money(ledger.filter((l) => l.direction === 'debit').reduce((a, l) => a + l.amount, 0), cur)),
+                h('th', { class: 'num' }, money(ledger.filter((l) => l.direction === 'credit').reduce((a, l) => a + l.amount, 0), cur)))))
+          : h('div', { class: 'hint' }, 'No entries yet'))));
+}
+
+/* ---------- proofs ---------- */
+function showResult(el, pass, title, items) {
+  el.textContent = '';
+  el.append(h('div', { class: `result ${pass ? 'pass' : 'fail'}` }, h('strong', {}, (pass ? '✓ ' : '✗ ') + title),
+    h('ul', {}, items.map((i) => h('li', {}, i)))));
+}
+async function runProof(btn, out, fn) {
+  if (!requireKey()) return;
+  btn.disabled = true; out.textContent = ''; out.append(h('div', { class: 'result' }, 'Running…'));
+  try { await fn(); } catch (e) { showResult(out, false, 'Error', [e.message]); }
+  finally { btn.disabled = false; await refreshList(); }
+}
+
+$('pIdem').addEventListener('click', (e) => runProof(e.target, $('rIdem'), async () => {
+  const token = await tokenize('4242424242424242');
+  const key = `demo-${uuid()}`;
+  const body = { token, amount: 2500, currency: 'CAD', description: 'Idempotency demo' };
+  const a = await api('POST', '/v1/payments', body, key);
+  const b = await api('POST', '/v1/payments', body, key);
+  const c = await api('POST', '/v1/payments', { ...body, amount: 9900 }, key);
+  const pass = a.ok && b.ok && a.data.id === b.data.id && b.replayed && c.status === 422;
+  showResult($('rIdem'), pass, pass ? 'One payment created' : 'Unexpected result', [
+    `1st → ${a.status} ${a.data?.id}`,
+    `2nd → ${b.status} ${b.data?.id}${b.replayed ? ' (replayed)' : ''}`,
+    `Changed body → ${c.status}`,
+  ]);
+  if (a.ok) await select(a.data.id);
+}));
+
+$('pRefund').addEventListener('click', (e) => runProof(e.target, $('rRefund'), async () => {
+  const p = await createPayment({ number: '4242424242424242', amount: 10000, capture: true, description: 'Refund race demo' });
+  if (!p.ok) throw new Error('Could not create payment');
+  const results = await Promise.all(Array.from({ length: 10 }, () => api('POST', `/v1/payments/${p.data.id}/refunds`, { amount: 3000 })));
+  const ok = results.filter((r) => r.ok).length;
+  const final = await api('GET', `/v1/payments/${p.data.id}`);
+  const pass = ok === 3 && final.data.amount_refunded === 9000;
+  showResult($('rRefund'), pass, pass ? 'No over-refund' : 'Unexpected result', [
+    `${ok}/10 succeeded`,
+    `Refunded ${money(final.data.amount_refunded)} of ${money(final.data.amount_captured)}`,
+  ]);
+  await select(p.data.id);
+}));
+
+$('pCapture').addEventListener('click', (e) => runProof(e.target, $('rCapture'), async () => {
+  const p = await createPayment({ number: '4242424242424242', amount: 5000, capture: false, description: 'Capture race demo' });
+  if (!p.ok) throw new Error('Could not create payment');
+  const results = await Promise.all(Array.from({ length: 5 }, () => api('POST', `/v1/payments/${p.data.id}/capture`, {})));
+  const ok = results.filter((r) => r.ok).length;
+  const t = await api('GET', `/v1/payments/${p.data.id}/timeline`);
+  const pass = ok === 1 && t.data.ledger.length === 2;
+  showResult($('rCapture'), pass, pass ? 'Captured once' : 'Unexpected result', [
+    `${ok}/5 succeeded`,
+    `${t.data.ledger.length} ledger entries`,
+  ]);
+  await select(p.data.id);
+}));
+
+/* ---------- wiring ---------- */
+function requireKey() {
+  if (state.key) return true;
+  toast('Paste an API key first (run npm run seed)', true);
+  $('apiKey').focus();
+  return false;
+}
+$('connect').addEventListener('submit', (e) => { e.preventDefault(); state.key = $('apiKey').value.trim(); connect(); });
+$('refreshList').addEventListener('click', () => requireKey() && refreshList());
+$('clearLog').addEventListener('click', () => { $('log').textContent = ''; $('log').append(h('div', { class: 'empty' }, 'No requests yet')); });
+$('apiKey').value = state.key;
+connect();
+</script>
+</body>
+</html>

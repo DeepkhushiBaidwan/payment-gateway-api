@@ -211,6 +211,22 @@ export class PaymentService {
     return { payment: rows[0], refunds: refunds.rows };
   }
 
+  /** Audit trail and ledger entries for one payment: what happened, and how money moved. */
+  async timeline(merchantId: string, paymentId: string) {
+    await this.get(merchantId, paymentId); // ownership check
+    const [events, ledger] = await Promise.all([
+      pool.query(
+        'SELECT from_status, to_status, amount, created_at FROM payment_events WHERE payment_id = $1 ORDER BY id',
+        [paymentId],
+      ),
+      pool.query(
+        'SELECT journal_id, account, direction, amount, currency, created_at FROM ledger_entries WHERE payment_id = $1 ORDER BY id',
+        [paymentId],
+      ),
+    ]);
+    return { events: events.rows, ledger: ledger.rows };
+  }
+
   /** Keyset pagination: stable under concurrent inserts and O(log n) at any depth, unlike OFFSET. */
   async list(merchantId: string, limit: number, startingAfter?: string): Promise<{ data: PaymentRow[]; hasMore: boolean }> {
     const params: unknown[] = [merchantId, limit + 1];

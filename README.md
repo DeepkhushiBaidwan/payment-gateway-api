@@ -19,10 +19,20 @@ npm run migrate
 npm run seed                    # creates a merchant and prints its API key
 npm run dev                     # API on PORT (default 3000)
 npm run dev:worker              # webhook worker, in a second terminal
-npm test                        # 27 tests against a real Postgres (gateway_test)
+npm test                        # 29 tests against a real Postgres (gateway_test)
 ```
 
 **With Docker instead:** `docker compose up -d --build` runs Postgres, the API (port 8080) and the worker in containers. Postgres is then on port 5433, so change `DATABASE_URL` in `.env`, and pass `TEST_DATABASE_URL` when running tests.
+
+## Demo console
+
+Open **http://localhost:3000/demo/** while `npm run dev` is running and paste the API key from `npm run seed`.
+
+- **Pay** with any test card, then capture, void or refund. A lifecycle diagram, the audit trail and the double-entry ledger update after each step.
+- **Try to break it** runs three live checks: retrying a payment with the same Idempotency-Key, firing 10 parallel refunds (only 3 fit), and firing 5 parallel captures (exactly 1 succeeds).
+- **API requests** logs every call with its status, Idempotency-Key and JSON. Card numbers are masked before they reach the log.
+
+It's a single static page (`public/demo/index.html`) with no build step, calling the same `/v1` API a merchant would. It also uses `GET /v1/payments/:id/timeline`, which returns a payment's audit events and ledger entries.
 
 ## Try it
 
@@ -70,6 +80,7 @@ All `/v1` routes need `Authorization: Bearer sk_test_...`. Every `POST` needs an
 | POST   | `/v1/payments`               | Authorize (`capture:false`) or charge          |
 | GET    | `/v1/payments`               | List, cursor-paginated (`limit`, `starting_after`) |
 | GET    | `/v1/payments/:id`           | Payment with its refunds                       |
+| GET    | `/v1/payments/:id/timeline`  | Audit events and ledger entries                |
 | POST   | `/v1/payments/:id/capture`   | Capture all or part of an authorization        |
 | POST   | `/v1/payments/:id/void`      | Release an authorization                       |
 | POST   | `/v1/payments/:id/refunds`   | Full or partial refund (repeatable)            |

@@ -81,6 +81,26 @@ describe('payment lifecycle', () => {
     expect(events.rows.map((e) => e.to_status)).toEqual(['pending', 'authorized', 'captured', 'partially_refunded', 'refunded']);
   });
 
+  it('exposes the audit trail and balanced ledger via the timeline endpoint', async () => {
+    const m = await newMerchant();
+    const pay = await m.payment({ amount: 5_000 });
+    await m.post(`/v1/payments/${pay.body.id}/refunds`, { amount: 2_000 });
+    const res = await m.get(`/v1/payments/${pay.body.id}/timeline`);
+    expect(res.status).toBe(200);
+    expect(res.body.events.map((e: { to_status: string }) => e.to_status)).toEqual(['pending', 'captured', 'partially_refunded']);
+    expect(res.body.ledger).toHaveLength(4);
+    const net = res.body.ledger.reduce((a: number, l: { direction: string; amount: number }) => a + (l.direction === 'debit' ? l.amount : -l.amount), 0);
+    expect(net).toBe(0);
+    const other = await newMerchant();
+    expect((await other.get(`/v1/payments/${pay.body.id}/timeline`)).status).toBe(404);
+  });
+
+  it('serves the demo console', async () => {
+    const res = await request(app).get('/demo/');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('Demo console');
+  });
+
   it('records declines and processor failures without moving money', async () => {
     const m = await newMerchant();
     const declined = await m.payment({ card: TEST_CARDS.insufficientFunds });

@@ -1,6 +1,8 @@
 import express from 'express';
 import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { logger } from './lib/logger.js';
 import { pool } from './lib/db.js';
 import { authenticate } from './middleware/auth.js';
@@ -42,6 +44,10 @@ export function createApp(processor: PaymentProcessor = new SimulatedProcessor()
       res.status(503).json({ status: 'unavailable' });
     }
   });
+
+  // Demo console: a static page that drives the real API from the browser.
+  app.use('/demo', express.static(join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'demo')));
+  app.get('/', (_req, res) => res.redirect('/demo/'));
 
   const v1 = express.Router();
   v1.use(authenticate);

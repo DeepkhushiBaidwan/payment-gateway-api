@@ -43,6 +43,10 @@ export function paymentRoutes(payments: PaymentService) {
     res.json(serializePayment(payment, refunds));
   });
 
+  router.get('/:id/timeline', async (req, res) => {
+    res.json(await payments.timeline(merchantId(res), String(req.params.id)));
+  });
+
   router.post('/:id/capture', idempotency, async (req, res) => {
     const { amount } = captureSchema.parse(req.body ?? {});
     res.json(serializePayment(await payments.capture(merchantId(res), String(req.params.id), amount)));
